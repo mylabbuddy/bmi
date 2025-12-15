@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BMI Calculator</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configure Tailwind for Inter font and custom colors -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        'primary': '#4f46e5',
+                        'primary-dark': '#4338ca',
+                        'success': '#10b981',
+                        'warning': '#f59e0b',
+                        'danger': '#ef4444',
+                        'info': '#3b82f6',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Style for the BMI classification indicators */
+        .bmi-indicator {
+            height: 10px;
+            @apply rounded-full;
+        }
+        /* Custom styles for the pointer that indicates the BMI position */
+        .bmi-pointer {
+            position: absolute;
+            top: -10px; /* Position above the bar */
+            width: 0;
+            height: 0;
+            border-left: 8px solid transparent;
+            border-right: 8px solid transparent;
+            border-top: 8px solid #374151; /* Dark gray triangle */
+            transform: translateX(-50%); /* Center the pointer on the exact position */
+            transition: left 0.5s ease-out;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 flex items-center justify-center min-h-screen p-4 font-sans">
+
+    <div id="app" class="w-full max-w-md bg-white shadow-xl rounded-xl p-6 md:p-8 space-y-6">
+        <h1 class="text-3xl font-extrabold text-gray-900 text-center">BMI Calculator</h1>
+
+        <!-- Unit Selector -->
+        <div class="flex bg-gray-100 rounded-lg p-1 space-x-1">
+            <button id="metric-btn" onclick="setUnit('metric')"
+                class="flex-1 py-2 text-center text-sm font-semibold rounded-lg transition-all duration-200 bg-primary text-white shadow-md">
+                Metric (kg, cm)
+            </button>
+            <button id="standard-btn" onclick="setUnit('standard')"
+                class="flex-1 py-2 text-center text-sm font-semibold rounded-lg text-gray-600 hover:bg-white hover:shadow-sm">
+                Standard (lb, ft/in)
+            </button>
+        </div>
+
+        <!-- Input Form -->
+        <form id="bmi-form" onsubmit="event.preventDefault(); calculateBMI();" class="space-y-5">
+
+            <!-- Metric Inputs (Default) -->
+            <div id="metric-inputs" class="space-y-4">
+                <div>
+                    <label for="weight_kg" class="block text-sm font-medium text-gray-700 mb-1">Weight (kg)</label>
+                    <input type="number" id="weight_kg" step="0.1" min="1" placeholder="e.g., 70.5"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition duration-150"
+                           oninput="calculateBMI()">
+                    <p id="error_kg" class="text-danger text-xs mt-1 hidden">Please enter a valid weight in kg.</p>
+                </div>
+                <div>
+                    <label for="height_cm" class="block text-sm font-medium text-gray-700 mb-1">Height (cm)</label>
+                    <input type="number" id="height_cm" step="1" min="10" placeholder="e.g., 175"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition duration-150"
+                           oninput="calculateBMI()">
+                    <p id="error_cm" class="text-danger text-xs mt-1 hidden">Please enter a valid height in cm.</p>
+                </div>
+            </div>
+
+            <!-- Standard Inputs (Hidden by default) -->
+            <div id="standard-inputs" class="space-y-4 hidden">
+                <div>
+                    <label for="weight_lb" class="block text-sm font-medium text-gray-700 mb-1">Weight (lb)</label>
+                    <input type="number" id="weight_lb" step="0.1" min="1" placeholder="e.g., 155"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition duration-150"
+                           oninput="calculateBMI()">
+                    <p id="error_lb" class="text-danger text-xs mt-1 hidden">Please enter a valid weight in lb.</p>
+                </div>
+                <div class="flex space-x-4">
+                    <div class="flex-1">
+                        <label for="height_ft" class="block text-sm font-medium text-gray-700 mb-1">Height (feet)</label>
+                        <input type="number" id="height_ft" step="1" min="1" max="8" placeholder="e.g., 5"
+                               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition duration-150"
+                               oninput="calculateBMI()">
+                    </div>
+                    <div class="flex-1">
+                        <label for="height_in" class="block text-sm font-medium text-gray-700 mb-1">Height (inches)</label>
+                        <input type="number" id="height_in" step="1" min="0" max="11" placeholder="e.g., 9"
+                               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition duration-150"
+                               oninput="calculateBMI()">
+                    </div>
+                </div>
+                <p id="error_ft_in" class="text-danger text-xs mt-1 hidden">Please enter a valid height in feet and inches.</p>
+            </div>
+
+            <!-- Calculation button (mostly for accessibility, calculation runs on input) -->
+            <button type="submit"
+                    class="hidden w-full py-2 bg-primary text-white font-semibold rounded-lg shadow-md hover:bg-primary-dark transition duration-150">
+                Calculate BMI
+            </button>
+        </form>
+
+        <!-- Result Display Area -->
+        <div id="result-container" class="mt-6 border-t pt-6 border-gray-200 hidden space-y-4">
+            <h2 class="text-xl font-bold text-gray-800">Your BMI Result</h2>
+
+            <!-- BMI Value -->
+            <div class="flex justify-between items-center bg-gray-50 p-4 rounded-lg border border-gray-200">
+                <span class="text-sm font-medium text-gray-600">Body Mass Index (BMI):</span>
+                <span id="bmi-value" class="text-3xl font-extrabold text-primary">--</span>
+            </div>
+
+            <!-- Classification -->
+            <div id="bmi-classification-box" class="p-4 rounded-lg text-center transition-colors duration-300 shadow-inner">
+                <p class="text-sm font-medium" id="bmi-category-label">Classification:</p>
+                <p id="bmi-category" class="text-xl font-bold mt-1 text-gray-900">Enter your measurements</p>
+            </div>
+
+            <!-- BMI Chart/Indicator -->
+            <div class="relative pt-3">
+                <div class="flex w-full overflow-hidden rounded-full">
+                    <!-- Underweight: < 18.5 -->
+                    <div class="bmi-indicator bg-info" style="width: 20%;" title="< 18.5"></div>
+                    <!-- Normal: 18.5 - 24.9 -->
+                    <div class="bmi-indicator bg-success" style="width: 30%;" title="18.5 - 24.9"></div>
+                    <!-- Overweight: 25.0 - 29.9 -->
+                    <div class="bmi-indicator bg-warning" style="width: 20%;" title="25.0 - 29.9"></div>
+                    <!-- Obese: >= 30.0 -->
+                    <div class="bmi-indicator bg-danger" style="width: 30%;" title=">= 30.0"></div>
+                </div>
+                <div id="bmi-pointer" class="bmi-pointer hidden"></div>
+                <div class="flex justify-between text-xs text-gray-500 mt-1">
+                    <span>18.5</span>
+                    <span>25.0</span>
+                    <span>30.0</span>
+                </div>
+                <div class="text-xs text-center text-gray-400 mt-2">
+                    <span class="text-info font-medium">Underweight</span> |
+                    <span class="text-success font-medium">Normal</span> |
+                    <span class="text-warning font-medium">Overweight</span> |
+                    <span class="text-danger font-medium">Obese</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variable to track the current measurement unit
+        let currentUnit = 'metric';
+
+        // Elements
+        const metricBtn = document.getElementById('metric-btn');
+        const standardBtn = document.getElementById('standard-btn');
+        const metricInputs = document.getElementById('metric-inputs');
+        const standardInputs = document.getElementById('standard-inputs');
+        const resultContainer = document.getElementById('result-container');
+        const bmiValueEl = document.getElementById('bmi-value');
+        const bmiCategoryEl = document.getElementById('bmi-category');
+        const bmiClassificationBox = document.getElementById('bmi-classification-box');
+        const bmiPointer = document.getElementById('bmi-pointer');
+        const errorKg = document.getElementById('error_kg');
+        const errorCm = document.getElementById('error_cm');
+        const errorLb = document.getElementById('error_lb');
+        const errorFtIn = document.getElementById('error_ft_in');
+
+        /**
+         * Switches the active measurement unit (Metric or Standard).
+         * @param {string} unit - 'metric' or 'standard'.
+         */
+        function setUnit(unit) {
+            currentUnit = unit;
+
+            // Toggle active button styles
+            if (unit === 'metric') {
+                metricBtn.classList.add('bg-primary', 'text-white', 'shadow-md');
+                metricBtn.classList.remove('text-gray-600', 'hover:bg-white', 'hover:shadow-sm');
+                standardBtn.classList.remove('bg-primary', 'text-white', 'shadow-md');
+                standardBtn.classList.add('text-gray-600', 'hover:bg-white', 'hover:shadow-sm');
+                metricInputs.classList.remove('hidden');
+                standardInputs.classList.add('hidden');
+            } else {
+                standardBtn.classList.add('bg-primary', 'text-white', 'shadow-md');
+                standardBtn.classList.remove('text-gray-600', 'hover:bg-white', 'hover:shadow-sm');
+                metricBtn.classList.remove('bg-primary', 'text-white', 'shadow-md');
+                metricBtn.classList.add('text-gray-600', 'hover:bg-white', 'hover:shadow-sm');
+                standardInputs.classList.remove('hidden');
+                metricInputs.classList.add('hidden');
+            }
+
+            // Clear previous results and errors
+            clearResults();
+            clearErrors();
+        }
+
+        /**
+         * Clears the display of BMI results.
+         */
+        function clearResults() {
+            resultContainer.classList.add('hidden');
+            bmiValueEl.textContent = '--';
+            bmiCategoryEl.textContent = 'Enter your measurements';
+            bmiClassificationBox.className = 'p-4 rounded-lg text-center transition-colors duration-300 shadow-inner';
+            bmiPointer.classList.add('hidden');
+        }
+
+        /**
+         * Hides all input error messages.
+         */
+        function clearErrors() {
+            errorKg.classList.add('hidden');
+            errorCm.classList.add('hidden');
+            errorLb.classList.add('hidden');
+            errorFtIn.classList.add('hidden');
+        }
+
+        /**
+         * Calculates the BMI based on the current unit and input values.
+         */
+        function calculateBMI() {
+            clearErrors();
+            let weight, height, bmi;
+            const valid = true;
+
+            if (currentUnit === 'metric') {
+                // Metric (kg and cm)
+                weight = parseFloat(document.getElementById('weight_kg').value);
+                height = parseFloat(document.getElementById('height_cm').value);
+
+                if (isNaN(weight) || weight <= 0) {
+                    errorKg.classList.remove('hidden');
+                    clearResults();
+                    return;
+                }
+                if (isNaN(height) || height <= 0) {
+                    errorCm.classList.remove('hidden');
+                    clearResults();
+                    return;
+                }
+
+                // Metric Formula: weight (kg) / [height (m)]^2
+                const height_m = height / 100;
+                bmi = weight / (height_m * height_m);
+
+            } else {
+                // Standard (lb, feet, and inches)
+                weight = parseFloat(document.getElementById('weight_lb').value);
+                const feet = parseInt(document.getElementById('height_ft').value);
+                const inches = parseInt(document.getElementById('height_in').value);
+
+                if (isNaN(weight) || weight <= 0) {
+                    errorLb.classList.remove('hidden');
+                    clearResults();
+                    return;
+                }
+                if (isNaN(feet) || feet <= 0 || isNaN(inches) || inches < 0) {
+                    errorFtIn.classList.remove('hidden');
+                    clearResults();
+                    return;
+                }
+
+                // Standard Formula: [weight (lb) / height (in)^2] * 703
+                const total_inches = (feet * 12) + inches;
+                if (total_inches <= 0) {
+                    errorFtIn.classList.remove('hidden');
+                    clearResults();
+                    return;
+                }
+                bmi = (weight / (total_inches * total_inches)) * 703;
+            }
+
+            // Display results
+            if (bmi && isFinite(bmi)) {
+                const roundedBMI = bmi.toFixed(1);
+                const classification = getClassification(bmi);
+
+                bmiValueEl.textContent = roundedBMI;
+                bmiCategoryEl.textContent = classification.category;
+                bmiClassificationBox.className = `p-4 rounded-lg text-center transition-colors duration-300 shadow-inner ${classification.bgClass} ${classification.textClass}`;
+                resultContainer.classList.remove('hidden');
+
+                // Update the BMI pointer position
+                updateBmiPointer(bmi);
+
+            } else {
+                clearResults();
+            }
+        }
+
+        /**
+         * Determines the BMI classification, color classes, and text color.
+         * @param {number} bmi - The calculated BMI value.
+         * @returns {object} - Classification details.
+         */
+        function getClassification(bmi) {
+            let category, bgClass, textClass;
+
+            if (bmi < 18.5) {
+                category = 'Underweight';
+                bgClass = 'bg-info/10';
+                textClass = 'text-info-dark';
+            } else if (bmi >= 18.5 && bmi <= 24.9) {
+                category = 'Normal Weight';
+                bgClass = 'bg-success/10';
+                textClass = 'text-success-dark';
+            } else if (bmi >= 25.0 && bmi <= 29.9) {
+                category = 'Overweight';
+                bgClass = 'bg-warning/10';
+                textClass = 'text-warning-dark';
+            } else { // bmi >= 30.0
+                category = 'Obesity';
+                bgClass = 'bg-danger/10';
+                textClass = 'text-danger-dark';
+            }
+            return { category, bgClass, textClass };
+        }
+
+        /**
+         * Updates the position of the BMI pointer on the visual indicator bar.
+         * The bar represents BMI from 0 (or lower effective value) to 40 (or higher effective value).
+         * @param {number} bmi - The calculated BMI value.
+         */
+        function updateBmiPointer(bmi) {
+            // Define the range of the visual bar (0 to 40)
+            const minBmi = 0;
+            const maxBmi = 40;
+
+            // Clamp the BMI value to the range [0, 40] for pointer calculation
+            const clampedBmi = Math.max(minBmi, Math.min(bmi, maxBmi));
+
+            // Calculate the percentage position of the BMI value within the range [0, 40]
+            // Position is (current value - min) / (max - min) * 100
+            const positionPercent = ((clampedBmi - minBmi) / (maxBmi - minBmi)) * 100;
+
+            // Apply the position to the pointer element
+            bmiPointer.style.left = `${positionPercent}%`;
+            bmiPointer.classList.remove('hidden');
+        }
+
+        // Initial setup on page load: ensure the correct unit is selected and calculation runs if inputs have values
+        document.addEventListener('DOMContentLoaded', () => {
+            setUnit('metric'); // Set metric as default
+            calculateBMI(); // Run calculation in case of pre-filled inputs
+        });
+    </script>
+</body>
+</html>
